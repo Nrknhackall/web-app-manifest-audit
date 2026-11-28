@@ -1,0 +1,48 @@
+import json
+import tempfile
+import unittest
+from pathlib import Path
+
+from manifest_audit import audit, main
+
+
+class ManifestAuditTests(unittest.TestCase):
+    def test_valid_manifest_and_local_icon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "icon.png").write_bytes(b"fixture")
+            doc = {"name": "Demo", "start_url": "/", "display": "standalone",
+                   "icons": [{"src": "icon.png", "sizes": "192x192 512x512", "purpose": "any maskable"}]}
+            self.assertEqual(audit(doc, root), [])
+
+    def test_missing_name_and_bad_display(self):
+        errors = audit({"display": "immersive"})
+        self.assertTrue(any("name or short_name" in e for e in errors))
+        self.assertTrue(any("display" in e for e in errors))
+
+    def test_bad_start_scheme(self):
+        self.assertTrue(any("dangerous" in e for e in audit({"name": "X", "start_url": "javascript:alert(1)"})))
+
+    def test_icon_shape_and_tokens(self):
+        errors = audit({"name": "X", "icons": [{"src": "x.png", "sizes": "0x32", "purpose": "magic"}]})
+        self.assertEqual(len(errors), 2)
+
+    def test_missing_local_icon(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(any("does not exist" in e for e in audit({"name": "X", "icons": [{"src": "missing.png"}]}, Path(tmp))))
+
+    def test_path_traversal_is_rejected(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertTrue(any("escapes" in e for e in audit({"name": "X", "icons": [{"src": "../secret.png"}]}, Path(tmp))))
+
+    def test_cli_success_and_invalid_json(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            path = Path(tmp) / "manifest.json"
+            path.write_text(json.dumps({"name": "Demo", "icons": []}), encoding="utf-8")
+            self.assertEqual(main([str(path)]), 0)
+            path.write_text("{", encoding="utf-8")
+            self.assertEqual(main([str(path)]), 2)
+
+
+if __name__ == "__main__":
+    unittest.main()
