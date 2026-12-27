@@ -13,7 +13,7 @@ python manifest_audit.py public/manifest.json
 python manifest_audit.py public/manifest.json --root public
 ```
 
-The tool checks `name`/`short_name`, `start_url` scheme, display mode, icon entry structure, size and purpose tokens, and local icon existence. Local references are resolved beneath the selected root; traversal outside that root is rejected. HTTP(S) icon URLs are allowed and are not fetched. Exit codes: 0 valid, 1 manifest findings, 2 unreadable or invalid JSON.
+The tool checks `name`/`short_name`, `start_url` scheme, display mode, icon entry structure, size and purpose tokens, and local icon existence. Relative and origin-root-relative icon paths are resolved beneath the selected root; traversal outside that root is rejected. HTTP(S) icon URLs are allowed and are not fetched. Exit codes: 0 valid, 1 manifest findings, 2 unreadable or invalid JSON.
 
 ## Tests
 

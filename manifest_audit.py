@@ -47,6 +47,11 @@ def audit(data: object, root: Path | None = None) -> list[str]:
                     errors.append(f"{label}.src uses an unsupported URL scheme")
             elif root is not None:
                 rel = unquote(parsed.path)
+                # A leading slash is origin-root-relative in a manifest URL,
+                # not an absolute filesystem path. Map it beneath the
+                # selected local root before checking containment.
+                if rel.startswith("/"):
+                    rel = rel.lstrip("/")
                 candidate = (root / rel).resolve()
                 base = root.resolve()
                 if candidate != base and base not in candidate.parents:
