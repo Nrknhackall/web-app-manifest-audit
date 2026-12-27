@@ -15,6 +15,23 @@ class ManifestAuditTests(unittest.TestCase):
                    "icons": [{"src": "icon.png", "sizes": "192x192 512x512", "purpose": "any maskable"}]}
             self.assertEqual(audit(doc, root), [])
 
+    def test_root_relative_local_icon_resolves_under_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            (root / "icons").mkdir()
+            (root / "icons" / "app.png").write_bytes(b"fixture")
+            doc = {"name": "Demo", "icons": [{"src": "/icons/app.png"}]}
+            self.assertEqual(audit(doc, root), [])
+
+    def test_root_relative_icon_still_cannot_escape_root(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp) / "public"
+            root.mkdir()
+            outside = Path(tmp) / "secret.png"
+            outside.write_bytes(b"synthetic")
+            doc = {"name": "Demo", "icons": [{"src": "/../secret.png"}]}
+            self.assertTrue(any("escapes" in e for e in audit(doc, root)))
+
     def test_missing_name_and_bad_display(self):
         errors = audit({"display": "immersive"})
         self.assertTrue(any("name or short_name" in e for e in errors))
