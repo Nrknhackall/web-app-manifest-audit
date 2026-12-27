@@ -23,8 +23,14 @@ def audit(data: object, root: Path | None = None) -> list[str]:
     if start is not None:
         if not isinstance(start, str) or not start.strip():
             errors.append("start_url must be a non-empty string")
-        elif urlsplit(start).scheme.lower() not in ("", "http", "https"):
-            errors.append("start_url must not use a dangerous or unsupported scheme")
+        else:
+            try:
+                start_parts = urlsplit(start)
+            except ValueError:
+                errors.append("start_url must be a valid URL reference")
+            else:
+                if start_parts.scheme.lower() not in ("", "http", "https"):
+                    errors.append("start_url must not use a dangerous or unsupported scheme")
     display = data.get("display")
     if display is not None and (not isinstance(display, str) or display not in DISPLAY_MODES):
         errors.append("display must be a recognized display mode")
@@ -41,23 +47,27 @@ def audit(data: object, root: Path | None = None) -> list[str]:
         if not isinstance(src, str) or not src.strip():
             errors.append(f"{label}.src must be a non-empty string")
         else:
-            parsed = urlsplit(src)
-            if parsed.scheme or parsed.netloc:
-                if parsed.scheme.lower() not in ("https", "http"):
-                    errors.append(f"{label}.src uses an unsupported URL scheme")
-            elif root is not None:
-                rel = unquote(parsed.path)
-                # A leading slash is origin-root-relative in a manifest URL,
-                # not an absolute filesystem path. Map it beneath the
-                # selected local root before checking containment.
-                if rel.startswith("/"):
-                    rel = rel.lstrip("/")
-                candidate = (root / rel).resolve()
-                base = root.resolve()
-                if candidate != base and base not in candidate.parents:
-                    errors.append(f"{label}.src escapes the manifest root")
-                elif not candidate.is_file():
-                    errors.append(f"{label}.src local file does not exist: {rel}")
+            try:
+                parsed = urlsplit(src)
+            except ValueError:
+                errors.append(f"{label}.src must be a valid URL reference")
+            else:
+                if parsed.scheme or parsed.netloc:
+                    if parsed.scheme.lower() not in ("https", "http"):
+                        errors.append(f"{label}.src uses an unsupported URL scheme")
+                elif root is not None:
+                    rel = unquote(parsed.path)
+                    # A leading slash is origin-root-relative in a manifest URL,
+                    # not an absolute filesystem path. Map it beneath the
+                    # selected local root before checking containment.
+                    if rel.startswith("/"):
+                        rel = rel.lstrip("/")
+                    candidate = (root / rel).resolve()
+                    base = root.resolve()
+                    if candidate != base and base not in candidate.parents:
+                        errors.append(f"{label}.src escapes the manifest root")
+                    elif not candidate.is_file():
+                        errors.append(f"{label}.src local file does not exist: {rel}")
         sizes = icon.get("sizes")
         if sizes is not None:
             if not isinstance(sizes, str) or not sizes.strip() or any(not SIZE_RE.fullmatch(x) for x in sizes.split()):
