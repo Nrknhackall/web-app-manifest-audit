@@ -40,6 +40,12 @@ class ManifestAuditTests(unittest.TestCase):
     def test_bad_start_scheme(self):
         self.assertTrue(any("dangerous" in e for e in audit({"name": "X", "start_url": "javascript:alert(1)"})))
 
+    def test_malformed_url_authorities_are_reported(self):
+        start_errors = audit({"name": "X", "start_url": "http://[::1"})
+        icon_errors = audit({"name": "X", "icons": [{"src": "https://[invalid"}]})
+        self.assertTrue(any("start_url must be a valid URL reference" in e for e in start_errors))
+        self.assertTrue(any("icons[0].src must be a valid URL reference" in e for e in icon_errors))
+
     def test_icon_shape_and_tokens(self):
         errors = audit({"name": "X", "icons": [{"src": "x.png", "sizes": "0x32", "purpose": "magic"}]})
         self.assertEqual(len(errors), 2)
@@ -59,6 +65,8 @@ class ManifestAuditTests(unittest.TestCase):
             self.assertEqual(main([str(path)]), 0)
             path.write_text("{", encoding="utf-8")
             self.assertEqual(main([str(path)]), 2)
+            path.write_text(json.dumps({"name": "Demo", "start_url": "http://[::1"}), encoding="utf-8")
+            self.assertEqual(main([str(path)]), 1)
 
 
 if __name__ == "__main__":
