@@ -23,6 +23,15 @@ class ManifestAuditTests(unittest.TestCase):
             doc = {"name": "Demo", "icons": [{"src": "/icons/app.png"}]}
             self.assertEqual(audit(doc, root), [])
 
+    def test_protocol_relative_icon_is_an_external_url(self):
+        doc = {"name": "Demo", "icons": [{"src": "//icons.example.com/lowres"}]}
+        with tempfile.TemporaryDirectory() as tmp:
+            self.assertEqual(audit(doc, Path(tmp)), [])
+
+    def test_unsupported_absolute_icon_scheme_is_still_rejected(self):
+        errors = audit({"name": "Demo", "icons": [{"src": "data:image/png;base64,AA=="}]})
+        self.assertTrue(any("unsupported URL scheme" in error for error in errors))
+
     def test_root_relative_icon_still_cannot_escape_root(self):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp) / "public"

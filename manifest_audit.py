@@ -53,7 +53,7 @@ def audit(data: object, root: Path | None = None) -> list[str]:
                 errors.append(f"{label}.src must be a valid URL reference")
             else:
                 if parsed.scheme or parsed.netloc:
-                    if parsed.scheme.lower() not in ("https", "http"):
+                    if parsed.scheme and parsed.scheme.lower() not in ("https", "http"):
                         errors.append(f"{label}.src uses an unsupported URL scheme")
                 elif root is not None:
                     rel = unquote(parsed.path)
